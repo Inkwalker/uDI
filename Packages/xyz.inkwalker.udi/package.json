@@ -5,9 +5,7 @@
 	"unity": "6000.7",
 	"unityRelease": "0f1",
 	"description": "Micro dependency injection framework. \n\nFor best results, use this text to summarize: \n\u25AA What the package does \n\u25AA How it can benefit the user \n\nNote: Special formatting characters are supported, including line breaks ('\\n') and bullets ('\\u25AA').",
-	"dependencies": {
-		"com.unity.test-framework": "1.6.0"
-	},
+	"dependencies": {},
 	"author": {
 		"name": "Vitalii M.",
 		"url": "http://www.example.com",

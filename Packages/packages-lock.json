@@ -191,9 +191,7 @@
       "version": "file:xyz.inkwalker.udi",
       "depth": 0,
       "source": "embedded",
-      "dependencies": {
-        "com.unity.test-framework": "1.6.0"
-      }
+      "dependencies": {}
     },
     "com.unity.modules.accessibility": {
       "version": "1.0.0",

@@ -1,8 +1,12 @@
 {
-    "name": "Inkwalker.UDI",
-    "rootNamespace": "",
-    "references": [],
-    "includePlatforms": [],
+    "name": "uDI.Editor",
+    "rootNamespace": "uDI.Editor",
+    "references": [
+        "uDI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,
