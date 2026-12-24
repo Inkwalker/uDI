@@ -11,7 +11,7 @@ public class ExampleInjectedScript : InjectableBehaviour
     [InjectSelf] Transform myTransform;
     [InjectSelf(Optional = true)] SpriteRenderer optionalSprite;
     [InjectParent] SpriteRenderer parentSprite;
-    [InjectChildren] SpriteRenderer childrenSprites;
+    [InjectChild] SpriteRenderer[] childrenSprites;
 
     override protected void Awake()
     {
@@ -23,6 +23,6 @@ public class ExampleInjectedScript : InjectableBehaviour
         Debug.Log($"My Transform: {myTransform}");
         Debug.Log($"Optional Sprite: {optionalSprite}");
         Debug.Log($"Parent Sprite: {parentSprite}");
-        Debug.Log($"Children Sprites: {childrenSprites}");
+        Debug.Log($"Children Sprites: {childrenSprites.Length}");
     }
 }

@@ -17,6 +17,8 @@ namespace uDI
 
         internal abstract string Source { get; }
         internal abstract object Resolve(MonoBehaviour target, Type type);
+        internal virtual Component[] ResolveAll(MonoBehaviour target, Type elementType) =>
+            throw new NotSupportedException();
     }
 
     /// <summary>Resolves a field from the global <see cref="ServiceRegistry"/>.</summary>
@@ -27,24 +29,43 @@ namespace uDI
             ServiceRegistry.TryGet(type, out var service) ? service : null;
     }
 
-    /// <summary>Resolves a component on the target's own GameObject.</summary>
+    /// <summary>Resolves components on the target's own GameObject.</summary>
     public sealed class InjectSelfAttribute : InjectionAttribute
     {
         internal override string Source => "Self";
         internal override object Resolve(MonoBehaviour target, Type type) => target.GetComponent(type);
+        internal override Component[] ResolveAll(MonoBehaviour target, Type elementType) =>
+            target.GetComponents(elementType);
     }
 
-    /// <summary>Searches the target and its parents, including inactive GameObjects.</summary>
+    /// <summary>Searches the target and its parents.</summary>
     public sealed class InjectParentAttribute : InjectionAttribute
     {
+        /// <summary>Whether to search inactive ancestors. Defaults to false.</summary>
+        public bool IncludeInactive { get; set; }
+
         internal override string Source => "Parent";
-        internal override object Resolve(MonoBehaviour target, Type type) => target.GetComponentInParent(type, true);
+        internal override object Resolve(MonoBehaviour target, Type type) =>
+            target.GetComponentInParent(type, IncludeInactive);
+        internal override Component[] ResolveAll(MonoBehaviour target, Type elementType) =>
+            target.GetComponentsInParent(elementType, IncludeInactive);
     }
 
-    /// <summary>Searches the target and its children, including inactive GameObjects.</summary>
-    public sealed class InjectChildrenAttribute : InjectionAttribute
+    /// <summary>Searches the target and its children.</summary>
+    public sealed class InjectChildAttribute : InjectionAttribute
     {
-        internal override string Source => "Children";
-        internal override object Resolve(MonoBehaviour target, Type type) => target.GetComponentInChildren(type, true);
+        /// <summary>Whether to search inactive descendants. Defaults to false.</summary>
+        public bool IncludeInactive { get; set; }
+
+        internal override string Source => "Child";
+        // An inactive target has no active descendants, even if a child's activeSelf is true.
+        internal override object Resolve(MonoBehaviour target, Type type) =>
+            !IncludeInactive && !target.gameObject.activeInHierarchy
+                ? target.GetComponent(type)
+                : target.GetComponentInChildren(type, IncludeInactive);
+        internal override Component[] ResolveAll(MonoBehaviour target, Type elementType) =>
+            !IncludeInactive && !target.gameObject.activeInHierarchy
+                ? target.GetComponents(elementType)
+                : target.GetComponentsInChildren(elementType, IncludeInactive);
     }
 }

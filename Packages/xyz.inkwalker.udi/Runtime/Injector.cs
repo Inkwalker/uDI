@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
@@ -15,20 +16,48 @@ namespace uDI
         public readonly struct InjectionPoint
         {
             readonly InjectionAttribute attribute;
+            readonly Type elementType;
 
             public readonly FieldInfo Field;
             public string Source => attribute.Source;
             public bool Optional => attribute.Optional;
             public bool IsGlobal => attribute is InjectAttribute;
+            public bool IsCollection => elementType != null;
 
             internal InjectionPoint(FieldInfo field, InjectionAttribute attribute)
             {
                 Field = field;
                 this.attribute = attribute;
+                elementType = null;
+                if (attribute is InjectAttribute)
+                    return;
+
+                var type = field.FieldType;
+                if (type.IsArray && type.GetArrayRank() == 1)
+                    elementType = type.GetElementType();
+                else if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))
+                    elementType = type.GetGenericArguments()[0];
             }
 
             /// <summary>Looks up the dependency without assigning it to the field.</summary>
-            public object Resolve(MonoBehaviour target) => attribute.Resolve(target, Field.FieldType);
+            public object Resolve(MonoBehaviour target)
+            {
+                if (!IsCollection)
+                    return attribute.Resolve(target, Field.FieldType);
+
+                var matches = attribute.ResolveAll(target, elementType);
+                if (Field.FieldType.IsArray)
+                {
+                    var array = Array.CreateInstance(elementType, matches.Length);
+                    Array.Copy(matches, array, matches.Length);
+                    return array;
+                }
+
+                var list = (IList)Activator.CreateInstance(Field.FieldType);
+                foreach (var match in matches)
+                    list.Add(match);
+                return list;
+            }
         }
 
         static readonly Dictionary<Type, InjectionPoint[]> cache = new();
@@ -113,14 +142,11 @@ namespace uDI
         {
             var value = point.Resolve(target);
 
-            if (value == null)
-            {
-                if (!point.Optional)
-                    LogMissing(target, point);
-                return;
-            }
+            if (!point.Optional && (value == null || (point.IsCollection && ((ICollection)value).Count == 0)))
+                LogMissing(target, point);
 
-            point.Field.SetValue(target, value);
+            if (value != null)
+                point.Field.SetValue(target, value);
         }
 
         static void LogMissing(MonoBehaviour target, in InjectionPoint point)

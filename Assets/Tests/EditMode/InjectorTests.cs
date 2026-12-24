@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
@@ -20,10 +21,34 @@ namespace uDI.Demo.Tests
         public sealed class Consumer : ConsumerBase
         {
             [InjectSelf] public Transform Self;
-            [InjectParent] public BoxCollider Parent;
-            [InjectChildren] public SphereCollider Child;
+            [InjectParent(IncludeInactive = true)] public BoxCollider Parent;
+            [InjectChild(IncludeInactive = true)] public SphereCollider Child;
             [InjectSelf(Optional = true)] public Rigidbody Optional;
             public Transform Unmarked;
+        }
+
+        public sealed class CollectionConsumer : InjectableBehaviour
+        {
+            [InjectSelf] public Collider[] Self;
+            [InjectSelf] public List<Collider> SelfList;
+            [InjectParent(IncludeInactive = true)] public Collider[] Parents;
+            [InjectParent(IncludeInactive = true)] public List<Collider> ParentList;
+            [InjectChild(IncludeInactive = true)] public Collider[] Children;
+            [InjectChild(IncludeInactive = true)] public List<Collider> ChildList;
+        }
+
+        public sealed class ActiveOnlyConsumer : MonoBehaviour
+        {
+            [InjectParent(Optional = true)] public BoxCollider Parent;
+            [InjectParent(Optional = true)] public Collider[] Parents;
+            [InjectChild(Optional = true)] public SphereCollider Child;
+            [InjectChild(Optional = true)] public List<Collider> Children;
+        }
+
+        public sealed class EmptyConsumer : MonoBehaviour
+        {
+            [InjectSelf] public Rigidbody[] Required;
+            [InjectChild(Optional = true)] public List<Rigidbody> Optional;
         }
 
         readonly Service service = new();
@@ -51,6 +76,62 @@ namespace uDI.Demo.Tests
         {
             ServiceRegistry.Unregister(service);
             Object.DestroyImmediate(root);
+        }
+
+        [Test]
+        public void ExcludesInactiveRelativesByDefaultUntilTheyBecomeActive()
+        {
+            var target = consumer.gameObject.AddComponent<ActiveOnlyConsumer>();
+            Injector.Inject(target);
+
+            Assert.That(target.Parent, Is.Null);
+            Assert.That(target.Parents, Is.Empty);
+            Assert.That(target.Child, Is.Null);
+            Assert.That(target.Children, Is.Empty);
+
+            root.SetActive(true);
+            child.gameObject.SetActive(false);
+            Injector.Inject(target);
+
+            Assert.That(target.Child, Is.Null);
+            Assert.That(target.Children, Is.Empty);
+
+            child.gameObject.SetActive(true);
+            Injector.Inject(target);
+
+            Assert.That(target.Parent, Is.SameAs(parent));
+            Assert.That(target.Parents, Is.EqualTo(new[] { parent }));
+            Assert.That(target.Child, Is.SameAs(child));
+            Assert.That(target.Children, Is.EqualTo(new[] { child }));
+        }
+
+        [Test]
+        public void RelativeCollectionsIncludeAllMatchesInScopeOnInactiveObjects()
+        {
+            var target = consumer.gameObject;
+            var first = target.AddComponent<BoxCollider>();
+            var second = target.AddComponent<SphereCollider>();
+            var collections = target.AddComponent<CollectionConsumer>();
+
+            collections.EnsureInjected();
+
+            Assert.That(collections.Self, Is.EqualTo(new Collider[] { first, second }));
+            Assert.That(collections.SelfList, Is.EqualTo(collections.Self));
+            Assert.That(collections.Parents, Is.EqualTo(new Collider[] { first, second, parent }));
+            Assert.That(collections.ParentList, Is.EqualTo(collections.Parents));
+            Assert.That(collections.Children, Is.EqualTo(new Collider[] { first, second, child }));
+            Assert.That(collections.ChildList, Is.EqualTo(collections.Children));
+        }
+
+        [Test]
+        public void NoMatchesAssignsEmptyCollectionsAndOnlyReportsRequiredFields()
+        {
+            var empty = consumer.gameObject.AddComponent<EmptyConsumer>();
+            LogAssert.Expect(LogType.Error, new Regex("Missing required dependency 'Required'"));
+            Injector.Inject(empty);
+
+            Assert.That(empty.Required, Is.Empty);
+            Assert.That(empty.Optional, Is.Empty);
         }
 
         [Test]

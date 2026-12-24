@@ -9,7 +9,7 @@ namespace uDI.Editor
     /// <summary>
     /// Draws the normal inspector for any <see cref="InjectableBehaviour"/> plus a "Dependencies" foldout
     /// listing every injected field: its type, where it is resolved from, whether it is required, and
-    /// its current resolution status. Hierarchy sources (Self/Parent/Children) are previewed at edit time;
+    /// its current resolution status. Hierarchy sources (Self/Parent/Child) are previewed at edit time;
     /// Global services show their registration/injection state in play mode.
     /// </summary>
     [CustomEditor(typeof(InjectableBehaviour), true), CanEditMultipleObjects]
@@ -66,7 +66,10 @@ namespace uDI.Editor
             };
             row.Add(name);
 
-            var type = new Label(point.Field.FieldType.Name)
+            var fieldType = point.Field.FieldType;
+            var type = new Label(point.IsCollection && !fieldType.IsArray
+                ? $"List<{fieldType.GetGenericArguments()[0].Name}>"
+                : fieldType.Name)
             {
                 style = { color = new Color(0.6f, 0.6f, 0.6f), minWidth = 120 }
             };
@@ -127,8 +130,11 @@ namespace uDI.Editor
 
             if (!point.IsGlobal)
             {
-                var resolved = (Object)point.Resolve(behaviour);
-                Set(label, resolved != null ? "resolvable" : "missing", resolved != null ? ok : missing);
+                var resolved = point.Resolve(behaviour);
+                if (point.IsCollection && resolved is System.Collections.ICollection matches)
+                    Set(label, $"{matches.Count} found", matches.Count > 0 ? ok : missing);
+                else
+                    Set(label, resolved != null ? "resolvable" : "missing", resolved != null ? ok : missing);
             }
             else if (!Application.isPlaying)
             {
