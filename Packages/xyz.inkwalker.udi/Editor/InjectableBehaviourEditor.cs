@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.UIElements;
@@ -6,16 +7,10 @@ using UnityEngine.UIElements;
 
 namespace uDI.Editor
 {
-    /// <summary>
-    /// Draws the normal inspector for any <see cref="InjectableBehaviour"/> plus a "Dependencies" foldout
-    /// listing every injected field: its type, where it is resolved from, whether it is required, and
-    /// its current resolution status. Hierarchy sources (Self/Parent/Child) are previewed at edit time;
-    /// Global services show their registration/injection state in play mode.
-    /// </summary>
     [CustomEditor(typeof(InjectableBehaviour), true), CanEditMultipleObjects]
     public class InjectableBehaviourEditor : UnityEditor.Editor
     {
-        readonly List<(Injector.InjectionPoint point, Label status)> statusLabels = new();
+        const string Styles = "Packages/xyz.inkwalker.udi/Editor/Dependencies.uss";
 
         public override VisualElement CreateInspectorGUI()
         {
@@ -26,138 +21,253 @@ namespace uDI.Editor
             if (points.Length == 0)
                 return root;
 
-            statusLabels.Clear();
-
-            var foldout = new Foldout
+            var key = $"uDI.Dependencies.{target.GetType().AssemblyQualifiedName}";
+            var drawer = new Foldout
             {
                 text = $"Dependencies ({points.Length})",
-                value = true,
-                style = { marginTop = 6 }
+                value = SessionState.GetBool(key, true)
             };
+            drawer.RegisterValueChangedCallback(evt => SessionState.SetBool(key, evt.newValue));
+            drawer.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(Styles));
+            drawer.AddToClassList("udi-drawer");
+            drawer.EnableInClassList("udi-dark", EditorGUIUtility.isProSkin);
+            drawer.RegisterCallback<GeometryChangedEvent>(evt =>
+                drawer.EnableInClassList("udi-narrow", evt.newRect.width < 410));
 
+            var summary = Cell("", "udi-summary");
+            summary.pickingMode = PickingMode.Ignore;
+            drawer.Q<Toggle>().Add(summary);
+
+            var rows = new DependencyRow[points.Length];
+            bool hasOptional = false;
             for (int i = 0; i < points.Length; i++)
-                foldout.Add(BuildRow(points[i]));
+            {
+                rows[i] = BuildRow(drawer, points[i]);
+                hasOptional |= points[i].Optional;
+            }
+            if (hasOptional)
+                drawer.Add(Cell("* Optional", "udi-note"));
 
-            root.Add(foldout);
+            var selection = targets;
+            void Refresh()
+            {
+                if (this && target)
+                    RefreshStatuses(selection, rows, summary);
+            }
 
-            // Live-refresh statuses while playing so Global rows flip to registered/injected.
-            if (Application.isPlaying)
-                root.schedule.Execute(RefreshStatuses).Every(500);
+            var preview = drawer.schedule.Execute(Refresh);
+            preview.Pause();
 
+            void OnChanges(ref ObjectChangeEventStream changes)
+            {
+                if (Application.isPlaying)
+                    return;
+                for (int i = 0; i < changes.length; i++)
+                {
+                    if (changes.GetEventType(i) == ObjectChangeKind.ChangeGameObjectOrComponentProperties)
+                    {
+                        // GameObject activation affects hierarchy lookups. Component properties don't.
+                        changes.GetChangeGameObjectOrComponentPropertiesEvent(i, out var change);
+#if UNITY_6000_7_OR_NEWER
+                        if (EditorUtility.EntityIdToObject(change.entityId) is not GameObject)
+#else
+                        if (EditorUtility.InstanceIDToObject(change.instanceId) is not GameObject)
+#endif
+                            continue;
+                    }
+                    preview.ExecuteLater(0);
+                    break;
+                }
+            }
+
+            drawer.RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                ObjectChangeEvents.changesPublished += OnChanges;
+                Refresh();
+            });
+            drawer.RegisterCallback<DetachFromPanelEvent>(_ =>
+            {
+                ObjectChangeEvents.changesPublished -= OnChanges;
+                preview.Pause();
+            });
+            drawer.schedule.Execute(() =>
+            {
+                if (Application.isPlaying)
+                    Refresh();
+            }).Every(500);
+            root.Add(drawer);
             return root;
         }
 
-        VisualElement BuildRow(Injector.InjectionPoint point)
+        static Label Cell(string text, string style)
         {
-            var row = new VisualElement
-            {
-                style =
-                {
-                    flexDirection = FlexDirection.Row,
-                    alignItems = Align.Center,
-                    marginTop = 2,
-                    marginBottom = 2
-                }
-            };
+            var label = new Label(text);
+            label.AddToClassList(style);
+            return label;
+        }
 
-            var name = new Label(point.Field.Name)
+        sealed class DependencyRow : VisualElement
+        {
+            public readonly Injector.InjectionPoint Point;
+            public readonly Label Status = Cell("", "udi-status");
+            public readonly List<GameObject> Matches = new();
+            int next;
+
+            public DependencyRow(Injector.InjectionPoint point)
             {
-                style = { unityFontStyleAndWeight = FontStyle.Bold, minWidth = 120 }
-            };
-            row.Add(name);
+                Point = point;
+                RegisterCallback<ClickEvent>(evt =>
+                {
+                    if (evt.button != 0)
+                        return;
+
+                    // A match can be destroyed between refreshes.
+                    for (int i = 0; i < Matches.Count; i++)
+                    {
+                        next %= Matches.Count;
+                        var match = Matches[next++];
+                        if (!match)
+                            continue;
+                        EditorGUIUtility.PingObject(match);
+                        evt.StopPropagation();
+                        break;
+                    }
+                });
+            }
+
+            public void UpdatePing()
+            {
+                EnableInClassList("udi-pingable", Matches.Count > 0);
+                tooltip = Matches.Count > 1 ? "Click to cycle through matches in the Hierarchy" :
+                    Matches.Count == 1 ? "Click to ping in the Hierarchy" : null;
+            }
+        }
+
+        static DependencyRow BuildRow(Foldout drawer, Injector.InjectionPoint point)
+        {
+            var row = new DependencyRow(point);
+            row.AddToClassList("udi-row");
+            drawer.Add(row);
+            row.Add(Cell(point.Source, "udi-source"));
+
+            var details = new VisualElement();
+            details.AddToClassList("udi-details");
+            row.Add(details);
+            var field = new VisualElement();
+            field.AddToClassList("udi-field");
+            details.Add(field);
+            var name = Cell(point.Field.Name, "udi-name");
+            name.tooltip = point.Field.Name;
+            field.Add(name);
+            if (point.Optional)
+                field.Add(Cell("*", "udi-marker"));
 
             var fieldType = point.Field.FieldType;
-            var type = new Label(point.IsCollection && !fieldType.IsArray
+            var type = Cell(point.IsCollection && !fieldType.IsArray
                 ? $"List<{fieldType.GetGenericArguments()[0].Name}>"
-                : fieldType.Name)
-            {
-                style = { color = new Color(0.6f, 0.6f, 0.6f), minWidth = 120 }
-            };
-            row.Add(type);
-
-            row.Add(Badge(point.Source, new Color(0.20f, 0.30f, 0.45f)));
-            row.Add(Badge(point.Optional ? "Optional" : "Required",
-                point.Optional ? new Color(0.35f, 0.35f, 0.20f) : new Color(0.30f, 0.20f, 0.20f)));
-
-            var status = new Label { style = { marginLeft = 6, flexGrow = 1 } };
-            row.Add(status);
-            statusLabels.Add((point, status));
-            UpdateStatus(point, status);
-
+                : fieldType.Name, "udi-type");
+            type.tooltip = fieldType.ToString();
+            details.Add(type);
+            row.Add(row.Status);
             return row;
         }
 
-        static Label Badge(string text, Color background)
+        enum State { Runtime, Found, Injected, Registered, Optional, Missing }
+        enum Tone { Neutral, Missing, Pending, Resolved }
+
+        static (State state, int count) Inspect(InjectableBehaviour behaviour, Injector.InjectionPoint point,
+            List<GameObject> targets)
         {
-            return new Label(text)
+            bool playing = Application.IsPlaying(behaviour);
+            if (point.IsGlobal && !playing)
+                return (State.Runtime, 0);
+
+            bool injected = playing && behaviour.IsInjected;
+            var value = injected ? point.Field.GetValue(behaviour) :
+                point.IsGlobal ? null : point.Resolve(behaviour);
+
+            int count = 0;
+            void Record(object item)
             {
-                style =
-                {
-                    marginLeft = 4,
-                    paddingLeft = 6,
-                    paddingRight = 6,
-                    paddingTop = 1,
-                    paddingBottom = 1,
-                    backgroundColor = background,
-                    color = Color.white,
-                    borderTopLeftRadius = 4,
-                    borderTopRightRadius = 4,
-                    borderBottomLeftRadius = 4,
-                    borderBottomRightRadius = 4,
-                    fontSize = 10
-                }
-            };
-        }
-
-        void RefreshStatuses()
-        {
-            foreach (var (point, status) in statusLabels)
-                UpdateStatus(point, status);
-        }
-
-        void UpdateStatus(Injector.InjectionPoint point, Label label)
-        {
-            // target can be destroyed while the scheduler is still ticking.
-            if (target == null)
-                return;
-
-            var behaviour = (InjectableBehaviour)target;
-            var fieldType = point.Field.FieldType;
-
-            Color ok = new(0.30f, 0.70f, 0.35f);
-            Color missing = point.Optional ? new Color(0.80f, 0.55f, 0.20f) : new Color(0.80f, 0.30f, 0.30f);
-            Color neutral = new(0.55f, 0.55f, 0.55f);
-
-            if (!point.IsGlobal)
-            {
-                var resolved = point.Resolve(behaviour);
-                if (point.IsCollection && resolved is System.Collections.ICollection matches)
-                    Set(label, $"{matches.Count} found", matches.Count > 0 ? ok : missing);
-                else
-                    Set(label, resolved != null ? "resolvable" : "missing", resolved != null ? ok : missing);
+                if (!IsPresent(item))
+                    return;
+                count++;
+                if (item is Component component)
+                    targets?.Add(component.gameObject);
+                else if (item is GameObject go)
+                    targets?.Add(go);
             }
-            else if (!Application.isPlaying)
+
+            if (point.IsCollection && value is ICollection matches)
             {
-                Set(label, "runtime", neutral);
-            }
-            else if (behaviour.IsInjected && point.Field.GetValue(behaviour) != null)
-            {
-                Set(label, "injected", ok);
-            }
-            else if (ServiceRegistry.IsRegistered(fieldType))
-            {
-                Set(label, "registered", ok);
+                foreach (var item in matches)
+                    Record(item);
             }
             else
-            {
-                Set(label, point.Optional ? "not registered" : "missing", missing);
-            }
+                Record(value);
+
+            if (count > 0)
+                return (injected ? State.Injected : State.Found, count);
+            if (point.IsGlobal && ServiceRegistry.IsRegistered(point.Field.FieldType))
+                return (State.Registered, 0);
+            return (point.Optional ? State.Optional : State.Missing, 0);
         }
 
-        static void Set(Label label, string text, Color color)
+        static bool IsPresent(object value) => value is Object obj ? obj != null : value != null;
+
+        static void RefreshStatuses(Object[] selection, DependencyRow[] rows, Label summary)
         {
-            label.text = text;
-            label.style.color = color;
+            int missing = 0, pending = 0, runtime = 0, mixed = 0, optional = 0;
+            foreach (var row in rows)
+            {
+                var point = row.Point;
+                row.Matches.Clear();
+                (State state, int count)? first = null;
+                bool differs = false, anyMissing = false;
+                foreach (var obj in selection)
+                {
+                    if (!obj)
+                        continue;
+                    var current = Inspect((InjectableBehaviour)obj, point, selection.Length == 1 ? row.Matches : null);
+                    first ??= current;
+                    differs |= first.Value != current;
+                    anyMissing |= current.state == State.Missing;
+                }
+                row.UpdatePing();
+                if (!first.HasValue)
+                    continue;
+
+                var (state, count) = first.Value;
+                if (anyMissing) missing++;
+                else if (differs) mixed++;
+                else if (state == State.Registered) pending++;
+                else if (state == State.Runtime) runtime++;
+                else if (state == State.Optional) optional++;
+
+                var label = row.Status;
+                label.text = differs ? "Mixed" :
+                    point.IsCollection && count > 0 ? $"{count} {state.ToString().ToLowerInvariant()}" :
+                    state.ToString();
+                SetTone(label, anyMissing ? Tone.Missing :
+                    differs ? Tone.Neutral :
+                    state == State.Registered ? Tone.Pending :
+                    state is State.Found or State.Injected ? Tone.Resolved : Tone.Neutral);
+            }
+
+            var (text, tone) = missing > 0 ? ($"{missing} missing", Tone.Missing) :
+                mixed > 0 ? ($"{mixed} mixed", Tone.Neutral) :
+                pending > 0 ? ($"{pending} registered", Tone.Pending) :
+                runtime > 0 ? ($"{runtime} runtime", Tone.Neutral) :
+                optional > 0 ? ($"{optional} optional absent", Tone.Neutral) : ("All resolved", Tone.Resolved);
+            summary.text = text;
+            SetTone(summary, tone);
+        }
+
+        static void SetTone(Label label, Tone tone)
+        {
+            label.EnableInClassList("udi-missing", tone == Tone.Missing);
+            label.EnableInClassList("udi-pending", tone == Tone.Pending);
+            label.EnableInClassList("udi-resolved", tone == Tone.Resolved);
         }
     }
 }

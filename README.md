@@ -22,9 +22,62 @@ Open your project in Unity 6000.7.0f1 or later and choose **Window > Package Man
 If you already have this repository on disk, click **+ > Install package from disk** and select
 `Packages/xyz.inkwalker.udi/package.json` inside the repository.
 
+## Creating services
+
+Both global and scene services inherit from `ServiceBehaviour` and share one registry.
+Where you place the service determines how long it lives.
+
+### Global service
+
+1. Create `ExampleGlobalService.cs` with the following code.
+
+   ```csharp
+   using uDI;
+
+   public class ExampleGlobalService : ServiceBehaviour { }
+   ```
+
+2. Attach the script to an active GameObject.
+3. Drag the GameObject into `Assets/Resources/Services/` to create a prefab. Create the folders if needed.
+4. Remove the scene instance and keep the prefab root active so its `Awake` runs.
+
+uDI instantiates and registers the prefab before the first scene loads. It persists across scene changes.
+
+### Scene service
+
+1. Create `ExampleSceneService.cs`. A scene service can inject a global service.
+
+   ```csharp
+   using uDI;
+
+   public class ExampleSceneService : ServiceBehaviour
+   {
+       [Inject] ExampleGlobalService globalService;
+   }
+   ```
+
+2. Attach the script to an active GameObject in the target scene and save the scene.
+   Keep any prefab for this service outside `Resources/Services/`.
+
+The service registers in `Awake` and unregisters when Unity destroys it on scene unload.
+If you load scenes additively, keep only one instance of each service type across all loaded scenes.
+
 ## Usage
 
 Mark fields on an `InjectableBehaviour` with an injection attribute.
+Use `[Inject]` for both global and scene services.
+
+```csharp
+using uDI;
+
+public class ExampleInjectedScript : InjectableBehaviour
+{
+    [Inject] ExampleGlobalService globalService;
+    [Inject] ExampleSceneService sceneService;
+}
+```
+
+If you override `Awake`, call `base.Awake()` before using injected fields.
 
 | Attribute | Lookup |
 | --- | --- |
