@@ -10,6 +10,7 @@ namespace uDI.Demo.Tests
     public class InjectorTests
     {
         public interface IService { }
+        [RegisterAs(typeof(IService))]
         sealed class Service : IService { }
 
         public abstract class ConsumerBase : MonoBehaviour

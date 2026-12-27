@@ -18,6 +18,7 @@ public interface IScore
     void Add(int points);
 }
 
+[RegisterAs(typeof(IScore))]
 public class ScoreService : ServiceBehaviour, IScore
 {
     int total;
@@ -25,6 +26,9 @@ public class ScoreService : ServiceBehaviour, IScore
     public void Add(int points) => total += points;
 }
 ```
+
+A service is registered under its own class. Add `[RegisterAs]` for each interface or base class that
+should also resolve to it. Subclasses inherit the attribute.
 
 Then inject it, by class or by interface:
 
@@ -77,7 +81,6 @@ Where you put the service decides how long it lives:
 ## Known limitations
 
 - A scene service can only inject another scene service that woke before it. Global services can inject each other freely.
-- Interfaces in a namespace that starts with `System` or `Unity`, including names like `Systems.Audio`, are not registered.
 - Only one instance of each service type can exist. A duplicate destroys its GameObject, but code after `base.Awake()` in that duplicate still runs.
 
 ## More information

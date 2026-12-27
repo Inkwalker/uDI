@@ -5,6 +5,17 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `[RegisterAs]`, which registers a service under an interface or base class. It can be applied several times.
+
+### Changed
+
+- **Breaking:** services are registered only under their concrete type by default. Add `[RegisterAs]` to services
+  that are injected by interface or base class.
+
 ## [1.0.0] - 2026-12-27
 
 First release.

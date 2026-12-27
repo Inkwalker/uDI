@@ -62,6 +62,22 @@ uDI instantiates and registers the prefab before the first scene loads. It persi
 The service registers in `Awake` and unregisters when Unity destroys it on scene unload.
 If you load scenes additively, keep only one instance of each service type across all loaded scenes.
 
+### Registering by interface or base class
+
+A service is registered only under its own class by default. Add `[RegisterAs]` to also resolve it by an
+interface or base class. Repeat the attribute to add several types.
+
+```csharp
+using uDI;
+
+[RegisterAs(typeof(IMusicPlayer))]
+[RegisterAs(typeof(IVolumeControl))]
+public class AudioService : ServiceBehaviour, IMusicPlayer, IVolumeControl { }
+```
+
+`[Inject] AudioService`, `[Inject] IMusicPlayer` and `[Inject] IVolumeControl` all resolve to the same instance.
+Subclasses inherit the attribute. If two services use the same type, the first one registered keeps it and uDI logs a warning.
+
 ## Usage
 
 Mark fields on an `InjectableBehaviour` with an injection attribute.

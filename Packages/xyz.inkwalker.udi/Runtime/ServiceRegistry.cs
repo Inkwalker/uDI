@@ -20,8 +20,8 @@ namespace uDI
         static void ResetStatics() => services.Clear();
 
         /// <summary>
-        /// Registers <paramref name="service"/> under its concrete type, every base type up to
-        /// (but excluding) <see cref="ServiceBehaviour"/>, and every non-framework interface it implements.
+        /// Registers <paramref name="service"/> under its concrete type and every type listed
+        /// with <see cref="RegisterAsAttribute"/>.
         /// If a key is already taken by a different instance, the existing registration is kept and a
         /// warning is logged.
         /// </summary>
@@ -33,21 +33,21 @@ namespace uDI
                 return;
             }
 
-            foreach (var key in RegistrationKeys(service.GetType()))
+            var concrete = service.GetType();
+            AddKey(concrete, service);
+
+            foreach (RegisterAsAttribute attribute in concrete.GetCustomAttributes(typeof(RegisterAsAttribute), true))
             {
-                if (services.TryGetValue(key, out var existing))
+                if (attribute.Type == null || !attribute.Type.IsInstanceOfType(service))
                 {
-                    if (!ReferenceEquals(existing, service))
-                    {
-                        Debug.LogWarning(
-                            $"[DI] Service key '{key.Name}' is already registered to " +
-                            $"'{existing.GetType().Name}'; keeping it and ignoring '{service.GetType().Name}'.",
-                            service as UnityEngine.Object);
-                    }
+                    Debug.LogError(
+                        $"[DI] '{concrete.Name}' cannot be registered as '{attribute.Type?.Name ?? "null"}' " +
+                        "because it does not implement or inherit from it.",
+                        service as UnityEngine.Object);
                     continue;
                 }
 
-                services[key] = service;
+                AddKey(attribute.Type, service);
             }
         }
 
@@ -91,24 +91,21 @@ namespace uDI
         /// <summary>True if a service is registered under <paramref name="type"/>. Used by the editor inspector.</summary>
         public static bool IsRegistered(Type type) => services.ContainsKey(type);
 
-        static IEnumerable<Type> RegistrationKeys(Type concrete)
+        static void AddKey(Type key, object service)
         {
-            // Concrete type and every base up to (excluding) ServiceBehaviour / MonoBehaviour.
-            for (var t = concrete;
-                 t != null && t != typeof(ServiceBehaviour) && t != typeof(MonoBehaviour) && t != typeof(object);
-                 t = t.BaseType)
+            if (services.TryGetValue(key, out var existing))
             {
-                yield return t;
+                if (!ReferenceEquals(existing, service))
+                {
+                    Debug.LogWarning(
+                        $"[DI] Service key '{key.Name}' is already registered to " +
+                        $"'{existing.GetType().Name}'; keeping it and ignoring '{service.GetType().Name}'.",
+                        service as UnityEngine.Object);
+                }
+                return;
             }
 
-            // Interfaces, excluding framework ones (System.*, Unity*). GetInterfaces is AOT-safe.
-            foreach (var i in concrete.GetInterfaces())
-            {
-                var ns = i.Namespace;
-                if (ns != null && (ns.StartsWith("System") || ns.StartsWith("Unity")))
-                    continue;
-                yield return i;
-            }
+            services[key] = service;
         }
     }
 }

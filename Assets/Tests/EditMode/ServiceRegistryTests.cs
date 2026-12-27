@@ -9,25 +9,75 @@ namespace uDI.Demo.Tests
     {
         interface IClock { }
         abstract class ClockBase { }
-        sealed class Clock : ClockBase, IClock, IDisposable
+
+        [RegisterAs(typeof(IClock))]
+        [RegisterAs(typeof(ClockBase))]
+        class Clock : ClockBase, IClock, IDisposable
         {
             public void Dispose() { }
         }
 
+        [RegisterAs(typeof(IClock))]
         sealed class OtherClock : IClock { }
+
+        sealed class PlainClock : ClockBase, IClock { }
+        sealed class DerivedClock : Clock { }
+
+        [RegisterAs(typeof(IClock))]
+        [RegisterAs(null)]
+        sealed class InvalidClock { }
 
         readonly Clock clock = new();
         readonly OtherClock other = new();
+        readonly PlainClock plain = new();
+        readonly DerivedClock derived = new();
+        readonly InvalidClock invalid = new();
 
         [TearDown]
         public void TearDown()
         {
             ServiceRegistry.Unregister(clock);
             ServiceRegistry.Unregister(other);
+            ServiceRegistry.Unregister(plain);
+            ServiceRegistry.Unregister(derived);
+            ServiceRegistry.Unregister(invalid);
         }
 
         [Test]
-        public void RegistersConcreteTypeBaseAndApplicationInterface()
+        public void RegistersOnlyConcreteTypeByDefault()
+        {
+            ServiceRegistry.Register(plain);
+
+            Assert.That(ServiceRegistry.Get<PlainClock>(), Is.SameAs(plain));
+            Assert.That(ServiceRegistry.IsRegistered(typeof(ClockBase)), Is.False);
+            Assert.That(ServiceRegistry.IsRegistered(typeof(IClock)), Is.False);
+        }
+
+        [Test]
+        public void SubclassInheritsRegisterAs()
+        {
+            ServiceRegistry.Register(derived);
+
+            Assert.That(ServiceRegistry.Get<DerivedClock>(), Is.SameAs(derived));
+            Assert.That(ServiceRegistry.Get<IClock>(), Is.SameAs(derived));
+            Assert.That(ServiceRegistry.IsRegistered(typeof(Clock)), Is.False);
+        }
+
+        [Test]
+        public void InvalidRegisterAsReportsErrorAndKeepsConcreteType()
+        {
+            LogAssert.Expect(LogType.Error,
+                "[DI] 'InvalidClock' cannot be registered as 'IClock' because it does not implement or inherit from it.");
+            LogAssert.Expect(LogType.Error,
+                "[DI] 'InvalidClock' cannot be registered as 'null' because it does not implement or inherit from it.");
+            ServiceRegistry.Register(invalid);
+
+            Assert.That(ServiceRegistry.Get<InvalidClock>(), Is.SameAs(invalid));
+            Assert.That(ServiceRegistry.IsRegistered(typeof(IClock)), Is.False);
+        }
+
+        [Test]
+        public void RegistersConcreteTypeAndEveryRegisterAsType()
         {
             ServiceRegistry.Register(clock);
 
