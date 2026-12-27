@@ -27,6 +27,13 @@ namespace uDI
 
             injected = true;
             Injector.Inject(this);
+            OnInjected();
         }
+
+        /// <summary>
+        /// Called once, right after this script's dependencies have been injected. Override to run
+        /// setup that needs them. May run before Awake if injection was triggered manually.
+        /// </summary>
+        protected virtual void OnInjected() { }
     }
 }

@@ -13,11 +13,10 @@ public class ExampleInjectedScript : InjectableBehaviour
     [InjectParent] SpriteRenderer parentSprite;
     [InjectChild] SpriteRenderer[] childrenSprites;
 
-    override protected void Awake()
+    // Called once, right after the fields above have been injected
+    protected override void OnInjected()
     {
-        // Call base Awake() to ensure injection occurs before using injected fields
-        base.Awake();
-        Debug.Log("ExampleInjectedScript Awake() called");
+        Debug.Log("ExampleInjectedScript OnInjected() called");
         Debug.Log($"Scene Service: {sceneService}");
         Debug.Log($"Global Service: {globalService}");
         Debug.Log($"My Transform: {myTransform}");

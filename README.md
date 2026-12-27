@@ -68,14 +68,27 @@ Mark fields on an `InjectableBehaviour` with an injection attribute.
 Use `[Inject]` for both global and scene services.
 
 ```csharp
+using UnityEngine;
 using uDI;
 
 public class ExampleInjectedScript : InjectableBehaviour
 {
     [Inject] ExampleGlobalService globalService;
     [Inject] ExampleSceneService sceneService;
+
+    protected override void OnInjected()
+    {
+        Debug.Log($"Injected {globalService} and {sceneService}");
+    }
 }
 ```
+
+Override `OnInjected()` for setup that needs injected fields. It runs once, right after injection, in both
+`InjectableBehaviour` and `ServiceBehaviour` scripts. It still runs when a required dependency is missing,
+so that field can be null.
+
+Injection normally happens in `Awake`. If you inject an inactive object with `Injector.Inject(gameObject)`,
+`OnInjected()` runs before `Awake`.
 
 If you override `Awake`, call `base.Awake()` before using injected fields.
 

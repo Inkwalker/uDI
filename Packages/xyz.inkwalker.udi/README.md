@@ -38,15 +38,15 @@ public class Coin : InjectableBehaviour
     [InjectSelf] Collider hitbox;
     [InjectChild(Optional = true)] Renderer[] renderers;
 
-    protected override void Awake()
-    {
-        base.Awake(); // Injected fields are ready after this call.
-        hitbox.isTrigger = true;
-    }
+    // Called once, right after the fields are injected.
+    protected override void OnInjected() => hitbox.isTrigger = true;
 
     void OnTriggerEnter(Collider other) => score.Add(1);
 }
 ```
+
+- `OnInjected()` still runs when a required dependency is missing, so that field can be null.
+- If you override `Awake`, call `base.Awake()` before using injected fields.
 
 Where you put the service decides how long it lives:
 
@@ -71,8 +71,8 @@ Where you put the service decides how long it lives:
 
 - `ServiceRegistry.Get<T>()` returns a service, or throws if it is not registered.
 - `ServiceRegistry.Register(service)` and `Unregister(service)` work with any object, including plain C# classes.
-- `Injector.Inject(gameObject)` injects every `InjectableBehaviour` under an object before it is activated.
-- `Injector.Inject(this)` injects a `MonoBehaviour` that cannot inherit from `InjectableBehaviour`.
+- `Injector.Inject(gameObject)` injects every `InjectableBehaviour` under an object before it is activated. `OnInjected()` then runs before `Awake`.
+- `Injector.Inject(this)` injects a `MonoBehaviour` that cannot inherit from `InjectableBehaviour`. It does not call `OnInjected()`.
 
 ## Known limitations
 

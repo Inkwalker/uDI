@@ -1,3 +1,4 @@
+using UnityEngine;
 using uDI;
 
 public class ExampleSceneService : ServiceBehaviour
@@ -6,4 +7,10 @@ public class ExampleSceneService : ServiceBehaviour
 
     // Services can have dependencies on other services
     [Inject] ExampleGlobalService globalService;
+
+    // Services can use OnInjected() too
+    protected override void OnInjected()
+    {
+        Debug.Log($"ExampleSceneService OnInjected() called, Global Service: {globalService}");
+    }
 }
