@@ -77,7 +77,6 @@ Where you put the service decides how long it lives:
 ## Known limitations
 
 - A scene service can only inject another scene service that woke before it. Global services can inject each other freely.
-- In the Editor, a missing required `[InjectSelf]` component does not log an error.
 - Interfaces in a namespace that starts with `System` or `Unity`, including names like `Systems.Audio`, are not registered.
 - Only one instance of each service type can exist. A duplicate destroys its GameObject, but code after `base.Awake()` in that duplicate still runs.
 

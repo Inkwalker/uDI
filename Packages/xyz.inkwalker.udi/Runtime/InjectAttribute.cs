@@ -19,6 +19,11 @@ namespace uDI
         internal abstract object Resolve(MonoBehaviour target, Type type);
         internal virtual Component[] ResolveAll(MonoBehaviour target, Type elementType) =>
             throw new NotSupportedException();
+
+        // In the Editor, GetComponent returns a placeholder for a missing component that isn't a real null
+        // when compared as an object. TryGetComponent returns a real null.
+        private protected static Component GetComponentOrNull(MonoBehaviour target, Type type) =>
+            target.TryGetComponent(type, out var component) ? component : null;
     }
 
     /// <summary>Resolves a field from the global <see cref="ServiceRegistry"/>.</summary>
@@ -33,7 +38,7 @@ namespace uDI
     public sealed class InjectSelfAttribute : InjectionAttribute
     {
         internal override string Source => "Self";
-        internal override object Resolve(MonoBehaviour target, Type type) => target.GetComponent(type);
+        internal override object Resolve(MonoBehaviour target, Type type) => GetComponentOrNull(target, type);
         internal override Component[] ResolveAll(MonoBehaviour target, Type elementType) =>
             target.GetComponents(elementType);
     }
@@ -61,7 +66,7 @@ namespace uDI
         // An inactive target has no active descendants, even if a child's activeSelf is true.
         internal override object Resolve(MonoBehaviour target, Type type) =>
             !IncludeInactive && !target.gameObject.activeInHierarchy
-                ? target.GetComponent(type)
+                ? GetComponentOrNull(target, type)
                 : target.GetComponentInChildren(type, IncludeInactive);
         internal override Component[] ResolveAll(MonoBehaviour target, Type elementType) =>
             !IncludeInactive && !target.gameObject.activeInHierarchy

@@ -51,6 +51,14 @@ namespace uDI.Demo.Tests
             [InjectChild(Optional = true)] public List<Rigidbody> Optional;
         }
 
+        public sealed class MissingConsumer : MonoBehaviour
+        {
+            [InjectSelf] public Rigidbody RequiredSelf;
+            [InjectSelf(Optional = true)] public Rigidbody OptionalSelf;
+            [InjectChild] public Rigidbody RequiredChild;
+            [InjectChild(Optional = true)] public Rigidbody OptionalChild;
+        }
+
         readonly Service service = new();
         GameObject root;
         Consumer consumer;
@@ -157,6 +165,24 @@ namespace uDI.Demo.Tests
 
             Assert.That(consumer.Service, Is.Null);
             Assert.That(consumer.Self, Is.SameAs(consumer.transform));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MissingComponentsReportOnlyRequiredFieldsAndStayNull(bool active)
+        {
+            var target = consumer.gameObject.AddComponent<MissingConsumer>();
+            root.SetActive(active);
+
+            LogAssert.Expect(LogType.Error, new Regex("Missing required dependency 'RequiredSelf'"));
+            LogAssert.Expect(LogType.Error, new Regex("Missing required dependency 'RequiredChild'"));
+            Injector.Inject(target);
+
+            // In the Editor, GetComponent returns a placeholder that only Unity's == treats as null.
+            Assert.That(ReferenceEquals(target.RequiredSelf, null));
+            Assert.That(ReferenceEquals(target.OptionalSelf, null));
+            Assert.That(ReferenceEquals(target.RequiredChild, null));
+            Assert.That(ReferenceEquals(target.OptionalChild, null));
         }
 
         [Test]
