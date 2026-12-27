@@ -59,6 +59,8 @@ Where you put the service decides how long it lives:
 | Active prefab in `Assets/Resources/Services/` | Created before the first scene loads, kept until the game exits |
 | Active GameObject in a scene | Registered in `Awake`, removed when it is destroyed |
 
+An inactive service is not registered until its GameObject is activated. For prefabs in `Resources/Services/`, uDI logs a warning.
+
 ## Attributes
 
 | Attribute | Lookup | Arrays and `List<T>` |

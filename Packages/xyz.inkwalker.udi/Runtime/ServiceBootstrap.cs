@@ -4,7 +4,8 @@ namespace uDI
 {
     /// <summary>
     /// Instantiates and registers every persistent service prefab found under
-    /// <c>Assets/Resources/Services/</c> before any scene loads.
+    /// <c>Assets/Resources/Services/</c> before any scene loads. Inactive services are instantiated but
+    /// not registered; they register themselves in Awake if activated later.
     /// </summary>
     internal static class ServiceBootstrap
     {
@@ -32,13 +33,37 @@ namespace uDI
             foreach (var prefab in prefabs)
                 Object.Instantiate(prefab, root.transform);
 
-            // Phase B: register everything.
+            // Phase B: register every service that will Awake in phase C. Registering an inactive one
+            // would let consumers resolve it uninitialized.
             var services = root.GetComponentsInChildren<ServiceBehaviour>(true);
             foreach (var service in services)
-                service.EnsureRegistered();
+            {
+                if (IsActiveUnder(service.transform, root.transform))
+                {
+                    service.EnsureRegistered();
+                    continue;
+                }
+
+                Debug.LogWarning(
+                    $"[DI] Service '{service.GetType().Name}' on '{service.name}' is inactive and was not " +
+                    "registered. It will register when its GameObject is activated.",
+                    service);
+            }
 
             // Phase C: activate — Awake runs, dependencies inject.
             root.SetActive(true);
+        }
+
+        // activeInHierarchy is always false here because the root itself is still inactive.
+        static bool IsActiveUnder(Transform transform, Transform root)
+        {
+            for (var t = transform; t != root; t = t.parent)
+            {
+                if (!t.gameObject.activeSelf)
+                    return false;
+            }
+
+            return true;
         }
     }
 }

@@ -39,7 +39,8 @@ Where you place the service determines how long it lives.
 
 2. Attach the script to an active GameObject.
 3. Drag the GameObject into `Assets/Resources/Services/` to create a prefab. Create the folders if needed.
-4. Remove the scene instance and keep the prefab root active so its `Awake` runs.
+4. Remove the scene instance and keep the prefab root active. An inactive service is instantiated but not registered
+   until it is activated, and uDI logs a warning.
 
 uDI instantiates and registers the prefab before the first scene loads. It persists across scene changes.
 

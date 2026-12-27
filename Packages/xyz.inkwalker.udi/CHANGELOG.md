@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking:** services are registered only under their concrete type by default. Add `[RegisterAs]` to services
   that are injected by interface or base class.
+- Inactive services in `Resources/Services` prefabs are still instantiated, but are no longer registered until they
+  are activated. A warning is logged for each one.
 
 ## [1.0.0] - 2026-12-27
 
