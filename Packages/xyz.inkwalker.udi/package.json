@@ -1,7 +1,7 @@
 {
   "name": "xyz.inkwalker.udi",
   "displayName": "uDI",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "unity": "6000.0",
   "unityRelease": "0f1",
   "description": "A lightweight dependency injection framework for Unity. Use field attributes to inject global services and components from the GameObject hierarchy.",

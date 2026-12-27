@@ -1,3 +1,4 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace uDI
@@ -7,6 +8,8 @@ namespace uDI
     /// <c>Assets/Resources/Services/</c> before any scene loads. Inactive services are instantiated but
     /// not registered; they register themselves in Awake if activated later.
     /// </summary>
+    // Statics are reset manually in ResetStatics, which also works in Unity versions without automatic cleanup.
+    [NoAutoStaticsCleanup]
     internal static class ServiceBootstrap
     {
         /// <summary>Folder under a Resources directory that holds persistent service prefabs.</summary>

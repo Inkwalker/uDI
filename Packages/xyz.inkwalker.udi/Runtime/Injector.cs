@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace uDI
@@ -10,6 +11,8 @@ namespace uDI
     /// Resolves and assigns fields marked with an <see cref="InjectionAttribute"/>. Reflection metadata is discovered once
     /// per type and cached.
     /// </summary>
+    // Statics are reset manually in ResetStatics, which also works in Unity versions without automatic cleanup.
+    [NoAutoStaticsCleanup]
     public static class Injector
     {
         /// <summary>A single injectable field discovered on a type.</summary>

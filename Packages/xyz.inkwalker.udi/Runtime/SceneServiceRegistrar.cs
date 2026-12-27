@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -8,6 +9,8 @@ namespace uDI
     /// Registers scene services that wake together before any of them is injected, so that they can depend
     /// on each other. The scene counterpart of <see cref="ServiceBootstrap"/>.
     /// </summary>
+    // The static lists are scratch buffers that every scan overwrites, so they never need a reset.
+    [NoAutoStaticsCleanup]
     internal static class SceneServiceRegistrar
     {
         // Reused by every scan so that it does not allocate per root object.

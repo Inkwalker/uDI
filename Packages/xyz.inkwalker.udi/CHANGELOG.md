@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-27
+
 ### Added
 
+- `InjectableBehaviour.OnInjected()`, a callback that runs right after a script's fields are injected.
 - `[RegisterAs]`, which registers a service under an interface or base class. It can be applied several times.
 - `Injector.Inject(InjectableBehaviour)`, which injects or reinjects a single script and calls `OnInjected()`.
 
@@ -24,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that are injected by interface or base class.
 - Inactive services in `Resources/Services` prefabs are still instantiated, but are no longer registered until they
   are activated. A warning is logged for each one.
+
+### Fixed
+
+- In the Editor, a missing required component on an `[InjectSelf]` field, or on an `[InjectChild]` field of an inactive
+  object, now logs an error. Previously it was not reported.
+- Compiler warnings about static fields (UAL0010 and UAL0013) in Unity 6000.7.
 
 ## [1.0.0] - 2026-12-27
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace uDI
@@ -10,6 +11,8 @@ namespace uDI
     ///
     /// There are no containers or child scopes: this static registry is the only scope.
     /// </summary>
+    // Statics are reset manually in ResetStatics, which also works in Unity versions without automatic cleanup.
+    [NoAutoStaticsCleanup]
     public static class ServiceRegistry
     {
         static readonly Dictionary<Type, object> services = new();
