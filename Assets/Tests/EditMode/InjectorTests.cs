@@ -38,6 +38,19 @@ namespace uDI.Demo.Tests
             [InjectChild(IncludeInactive = true)] public List<Collider> ChildList;
         }
 
+        public sealed class CallbackConsumer : InjectableBehaviour
+        {
+            [InjectParent(IncludeInactive = true)] public BoxCollider Parent;
+            public int InjectedCount;
+            public BoxCollider ParentInCallback;
+
+            protected override void OnInjected()
+            {
+                InjectedCount++;
+                ParentInCallback = Parent;
+            }
+        }
+
         public sealed class ActiveOnlyConsumer : MonoBehaviour
         {
             [InjectParent(Optional = true)] public BoxCollider Parent;
@@ -115,6 +128,34 @@ namespace uDI.Demo.Tests
         }
 
         [Test]
+        public void InjectingSingleBehaviourReinjectsAndInvokesCallbackOnlyOnThatScript()
+        {
+            var target = consumer.gameObject.AddComponent<CallbackConsumer>();
+            var sibling = consumer.gameObject.AddComponent<CallbackConsumer>();
+
+            Injector.Inject(target);
+
+            Assert.That(target.IsInjected, Is.True);
+            Assert.That(target.InjectedCount, Is.EqualTo(1));
+            Assert.That(target.ParentInCallback, Is.SameAs(parent));
+            Assert.That(sibling.IsInjected, Is.False);
+
+            // The GameObject overload injects the sibling but skips the script that is already injected.
+            Injector.Inject(target.gameObject);
+            Assert.That(target.InjectedCount, Is.EqualTo(1));
+            Assert.That(sibling.InjectedCount, Is.EqualTo(1));
+
+            var newParent = new GameObject("New parent").AddComponent<BoxCollider>();
+            newParent.transform.SetParent(root.transform);
+            target.transform.SetParent(newParent.transform);
+            Injector.Inject(target);
+
+            Assert.That(target.InjectedCount, Is.EqualTo(2));
+            Assert.That(target.ParentInCallback, Is.SameAs(newParent));
+            Assert.That(sibling.InjectedCount, Is.EqualTo(1));
+        }
+
+        [Test]
         public void RelativeCollectionsIncludeAllMatchesInScopeOnInactiveObjects()
         {
             var target = consumer.gameObject;
@@ -122,7 +163,7 @@ namespace uDI.Demo.Tests
             var second = target.AddComponent<SphereCollider>();
             var collections = target.AddComponent<CollectionConsumer>();
 
-            collections.EnsureInjected();
+            Injector.Inject(collections);
 
             Assert.That(collections.Self, Is.EqualTo(new Collider[] { first, second }));
             Assert.That(collections.SelfList, Is.EqualTo(collections.Self));

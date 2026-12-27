@@ -10,9 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `[RegisterAs]`, which registers a service under an interface or base class. It can be applied several times.
+- `Injector.Inject(InjectableBehaviour)`, which injects or reinjects a single script and calls `OnInjected()`.
 
 ### Changed
 
+- **Breaking:** removed `InjectableBehaviour.EnsureInjected()`. Use `Injector.Inject(script)`, and check `IsInjected`
+  first if the script must not be injected again.
+- `Injector.Inject(this)` in an `InjectableBehaviour` now uses the new overload, so it also calls `OnInjected()`.
 - **Breaking:** services are registered only under their concrete type by default. Add `[RegisterAs]` to services
   that are injected by interface or base class.
 - Inactive services in `Resources/Services` prefabs are still instantiated, but are no longer registered until they

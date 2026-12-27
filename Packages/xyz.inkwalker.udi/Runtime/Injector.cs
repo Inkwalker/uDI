@@ -111,15 +111,30 @@ namespace uDI
             return result;
         }
 
-        /// <summary>Resolves and assigns every injectable field on <paramref name="target"/>.</summary>
+        /// <summary>
+        /// Resolves and assigns every injectable field on <paramref name="target"/>. Only touches the fields:
+        /// it does not call OnInjected or mark an <see cref="InjectableBehaviour"/> as injected.
+        /// </summary>
         public static void Inject(MonoBehaviour target)
         {
             if (target == null)
                 return;
 
-            var points = GetInjectionPoints(target.GetType());
-            for (int i = 0; i < points.Length; i++)
-                Resolve(target, points[i]);
+            InjectFields(target);
+        }
+
+        /// <summary>
+        /// Injects a single <see cref="InjectableBehaviour"/> and calls its OnInjected. Always runs, so it can
+        /// be used to reinject a script; check <see cref="InjectableBehaviour.IsInjected"/> first to inject only
+        /// once. Do not call it from OnInjected on the same script, as that would recurse.
+        /// </summary>
+        public static void Inject(InjectableBehaviour target)
+        {
+            if (target == null)
+                return;
+
+            InjectFields(target);
+            target.NotifyInjected();
         }
 
         /// <summary>
@@ -135,7 +150,17 @@ namespace uDI
 
             var behaviours = go.GetComponentsInChildren<InjectableBehaviour>(true);
             for (int i = 0; i < behaviours.Length; i++)
-                behaviours[i].EnsureInjected();
+            {
+                if (!behaviours[i].IsInjected)
+                    Inject(behaviours[i]);
+            }
+        }
+
+        static void InjectFields(MonoBehaviour target)
+        {
+            var points = GetInjectionPoints(target.GetType());
+            for (int i = 0; i < points.Length; i++)
+                Resolve(target, points[i]);
         }
 
         static void Resolve(MonoBehaviour target, in InjectionPoint point)

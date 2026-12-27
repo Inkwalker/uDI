@@ -100,12 +100,16 @@ public class ExampleInjectedScript : InjectableBehaviour
 }
 ```
 
-Override `OnInjected()` for setup that needs injected fields. It runs once, right after injection, in both
+Override `OnInjected()` for setup that needs injected fields. It runs right after injection, in both
 `InjectableBehaviour` and `ServiceBehaviour` scripts. It still runs when a required dependency is missing,
 so that field can be null.
 
 Injection normally happens in `Awake`. If you inject an inactive object with `Injector.Inject(gameObject)`,
 `OnInjected()` runs before `Awake`.
+
+To refresh the dependencies of one script, for example after reparenting it, call `Injector.Inject(script)`.
+This injects an `InjectableBehaviour` even if it was already injected, and calls `OnInjected()` again.
+Do not call it from the script's own `OnInjected()`.
 
 If you override `Awake`, call `base.Awake()` before using injected fields.
 

@@ -13,26 +13,24 @@ namespace uDI
         /// <summary>True once injection has run. Read by the editor inspector in play mode.</summary>
         public bool IsInjected => injected;
 
-        protected virtual void Awake() => EnsureInjected();
-
-        /// <summary>
-        /// Runs injection if it has not run yet. Idempotent, so calling it manually (e.g. via
-        /// <see cref="Injector.Inject(GameObject)"/> for an inactive instance) and the later natural Awake
-        /// compose safely.
-        /// </summary>
-        public void EnsureInjected()
+        protected virtual void Awake()
         {
-            if (injected)
-                return;
+            // Injection may already have been triggered manually while the object was inactive.
+            if (!injected)
+                Injector.Inject(this);
+        }
 
+        /// <summary>Called by <see cref="Injector"/> after it has filled this script's fields.</summary>
+        internal void NotifyInjected()
+        {
             injected = true;
-            Injector.Inject(this);
             OnInjected();
         }
 
         /// <summary>
-        /// Called once, right after this script's dependencies have been injected. Override to run
-        /// setup that needs them. May run before Awake if injection was triggered manually.
+        /// Called right after this script's dependencies have been injected. Override to run setup that
+        /// needs them. May run before Awake if injection was triggered manually, and runs again each time
+        /// the script is reinjected with <see cref="Injector.Inject(InjectableBehaviour)"/>.
         /// </summary>
         protected virtual void OnInjected() { }
     }

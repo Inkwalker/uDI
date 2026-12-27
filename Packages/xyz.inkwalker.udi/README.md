@@ -42,7 +42,7 @@ public class Coin : InjectableBehaviour
     [InjectSelf] Collider hitbox;
     [InjectChild(Optional = true)] Renderer[] renderers;
 
-    // Called once, right after the fields are injected.
+    // Called right after the fields are injected.
     protected override void OnInjected() => hitbox.isTrigger = true;
 
     void OnTriggerEnter(Collider other) => score.Add(1);
@@ -78,7 +78,8 @@ An inactive service is not registered until its GameObject is activated. For pre
 - `ServiceRegistry.Get<T>()` returns a service, or throws if it is not registered.
 - `ServiceRegistry.Register(service)` and `Unregister(service)` work with any object, including plain C# classes.
 - `Injector.Inject(gameObject)` injects every `InjectableBehaviour` under an object before it is activated. `OnInjected()` then runs before `Awake`.
-- `Injector.Inject(this)` injects a `MonoBehaviour` that cannot inherit from `InjectableBehaviour`. It does not call `OnInjected()`.
+- `Injector.Inject(injectableBehaviour)` injects one script and calls `OnInjected()`, even if it was already injected. Use it to reinject a script, but not from its own `OnInjected()`.
+- `Injector.Inject(monoBehaviour)` injects a `MonoBehaviour` that cannot inherit from `InjectableBehaviour`. It does not call `OnInjected()`.
 
 ## Known limitations
 
