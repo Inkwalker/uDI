@@ -3,7 +3,7 @@ Micro dependency injection framework for Unity
 
 ## Installation with Unity Package Manager (UPM)
 
-Open your project in Unity 6000.7.0f1 or later and choose **Window > Package Manager**.
+Open your project in Unity 6000.0 or later and choose **Window > Package Manager**.
 
 ### From Git
 
@@ -117,7 +117,7 @@ Single-component fields still receive the first match. Global `[Inject]` looks u
 
 ## Running the tests
 
-Open the demo project in Unity and choose **Window > General > Test Runner**.
+Open the demo project in Unity 6000.7.0f1 and choose **Window > General > Test Runner**.
 Select **Run All** in both **EditMode** and **PlayMode**.
 
 - **EditMode** covers service registration, field injection, and diagnostics.

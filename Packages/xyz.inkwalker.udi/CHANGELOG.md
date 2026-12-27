@@ -1,11 +1,21 @@
 # Changelog
-All notable changes to this package will be documented in this file.
 
-The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
-and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
+All notable changes to this package are documented in this file.
 
-## [0.1.0] - 2026-12-24
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### This is the first release of *\<uDI\>*.
+## [1.0.0] - 2026-12-27
 
-*Short description of this release*
+First release.
+
+### Added
+
+- `InjectableBehaviour`, a base class that injects marked fields in `Awake`.
+- `[Inject]` for services, and `[InjectSelf]`, `[InjectParent]` and `[InjectChild]` for components in the GameObject hierarchy.
+- `Optional` on every injection attribute, and `IncludeInactive` on `[InjectParent]` and `[InjectChild]`.
+- Array and `List<T>` injection for the three hierarchy attributes.
+- `ServiceBehaviour`, a base class for services that register by concrete type, base type and interface.
+- Automatic creation of persistent services from prefabs in `Resources/Services` before the first scene loads.
+- `ServiceRegistry` and `Injector` for manual registration, lookup and injection.
+- Inspector foldout that lists each dependency and its status.

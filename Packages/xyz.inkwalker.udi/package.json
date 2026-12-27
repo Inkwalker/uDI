@@ -10,6 +10,8 @@
     "email": "mail@inkwalker.xyz"
   },
   "documentationUrl": "https://github.com/Inkwalker/uDI#readme",
+  "changelogUrl": "https://github.com/Inkwalker/uDI/blob/main/Packages/xyz.inkwalker.udi/CHANGELOG.md",
+  "license": "MIT",
   "licensesUrl": "https://github.com/Inkwalker/uDI/blob/main/LICENSE",
   "hideInEditor": false
 }

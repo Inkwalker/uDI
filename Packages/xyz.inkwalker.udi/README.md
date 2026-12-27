@@ -1,1 +1,88 @@
-Use this file to describe your package's features.
+# uDI
+
+A micro dependency injection framework for Unity. Mark fields with an attribute, and uDI fills them
+with services or with components from the GameObject hierarchy.
+
+Requires Unity 6000.0 or later.
+
+## Quick start
+
+Create a service:
+
+```csharp
+using uDI;
+using UnityEngine;
+
+public interface IScore
+{
+    void Add(int points);
+}
+
+public class ScoreService : ServiceBehaviour, IScore
+{
+    int total;
+
+    public void Add(int points) => total += points;
+}
+```
+
+Then inject it, by class or by interface:
+
+```csharp
+using uDI;
+using UnityEngine;
+
+public class Coin : InjectableBehaviour
+{
+    [Inject] IScore score;
+    [InjectSelf] Collider hitbox;
+    [InjectChild(Optional = true)] Renderer[] renderers;
+
+    protected override void Awake()
+    {
+        base.Awake(); // Injected fields are ready after this call.
+        hitbox.isTrigger = true;
+    }
+
+    void OnTriggerEnter(Collider other) => score.Add(1);
+}
+```
+
+Where you put the service decides how long it lives:
+
+| Location | Lifetime |
+| --- | --- |
+| Active prefab in `Assets/Resources/Services/` | Created before the first scene loads, kept until the game exits |
+| Active GameObject in a scene | Registered in `Awake`, removed when it is destroyed |
+
+## Attributes
+
+| Attribute | Lookup | Arrays and `List<T>` |
+| --- | --- | --- |
+| `[Inject]` | Service registry | No |
+| `[InjectSelf]` | The same GameObject | Yes |
+| `[InjectParent]` | The same GameObject and its ancestors | Yes |
+| `[InjectChild]` | The same GameObject and its descendants | Yes |
+
+- Dependencies are required by default, and a missing one logs an error. Set `Optional = true` to allow it.
+- `[InjectParent]` and `[InjectChild]` skip inactive objects unless you set `IncludeInactive = true`.
+
+## Manual use
+
+- `ServiceRegistry.Get<T>()` returns a service, or throws if it is not registered.
+- `ServiceRegistry.Register(service)` and `Unregister(service)` work with any object, including plain C# classes.
+- `Injector.Inject(gameObject)` injects every `InjectableBehaviour` under an object before it is activated.
+- `Injector.Inject(this)` injects a `MonoBehaviour` that cannot inherit from `InjectableBehaviour`.
+
+## Known limitations
+
+- A scene service can only inject another scene service that woke before it. Global services can inject each other freely.
+- In the Editor, a missing required `[InjectSelf]` component does not log an error.
+- Interfaces in a namespace that starts with `System` or `Unity`, including names like `Systems.Audio`, are not registered.
+- Only one instance of each service type can exist. A duplicate destroys its GameObject, but code after `base.Awake()` in that duplicate still runs.
+
+## More information
+
+- [Full guide](https://github.com/Inkwalker/uDI#readme)
+- [Changelog](CHANGELOG.md)
+- [MIT License](LICENSE.md)
