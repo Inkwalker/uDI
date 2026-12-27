@@ -46,7 +46,7 @@ uDI instantiates and registers the prefab before the first scene loads. It persi
 
 ### Scene service
 
-1. Create `ExampleSceneService.cs`. A scene service can inject a global service.
+1. Create `ExampleSceneService.cs`. A scene service can inject global services and other services in its scene.
 
    ```csharp
    using uDI;
@@ -61,6 +61,12 @@ uDI instantiates and registers the prefab before the first scene loads. It persi
    Keep any prefab for this service outside `Resources/Services/`.
 
 The service registers in `Awake` and unregisters when Unity destroys it on scene unload.
+
+Services in the same scene can inject each other, including in a cycle. The first one to wake registers every
+active service in its scene before any of them is injected. An injected service may not have run its own
+`OnInjected()` yet, so call into other services from `Start` instead. A service in a scene that loads later
+is not available.
+
 If you load scenes additively, keep only one instance of each service type across all loaded scenes.
 
 ### Registering by interface or base class
@@ -155,6 +161,6 @@ Open the demo project in Unity 6000.7.0f1 and choose **Window > General > Test R
 Select **Run All** in both **EditMode** and **PlayMode**.
 
 - **EditMode** covers service registration, field injection, and diagnostics.
-- **PlayMode** covers the demo service prefab, automatic injection, duplicate services, and cleanup.
+- **PlayMode** covers the demo service prefab, automatic injection, scene service dependencies, duplicate services, and cleanup.
 
 The tests live under `Assets/Tests` and are excluded from the uDI package.

@@ -21,13 +21,18 @@ namespace uDI
                 return;
             }
 
+            // Register everything that is waking together with this service before injecting any of it, so
+            // that services can depend on each other regardless of the order Unity wakes them in.
+            if (!registered)
+                SceneServiceRegistrar.RegisterWakingWith(this);
+
             EnsureRegistered();
             base.Awake();
         }
 
         /// <summary>
         /// Registers this service if it has not been registered yet. Called by <see cref="ServiceBootstrap"/>
-        /// during its register phase and by Awake for scene-placed services. Idempotent.
+        /// for persistent services and by <see cref="SceneServiceRegistrar"/> for scene services. Idempotent.
         /// </summary>
         public void EnsureRegistered()
         {

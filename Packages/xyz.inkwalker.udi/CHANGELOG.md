@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Services in the same scene can inject each other in any order, including in a cycle. The first one to wake registers
+  every active service in its scene before any of them is injected.
+- `ServiceRegistry` no longer returns services that have been destroyed.
 - **Breaking:** removed `InjectableBehaviour.EnsureInjected()`. Use `Injector.Inject(script)`, and check `IsInjected`
   first if the script must not be injected again.
 - `Injector.Inject(this)` in an `InjectableBehaviour` now uses the new overload, so it also calls `OnInjected()`.

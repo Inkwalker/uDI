@@ -73,7 +73,22 @@ namespace uDI
         }
 
         /// <summary>Tries to resolve a service registered under <paramref name="type"/>.</summary>
-        public static bool TryGet(Type type, out object service) => services.TryGetValue(type, out service);
+        public static bool TryGet(Type type, out object service)
+        {
+            if (!services.TryGetValue(type, out service))
+                return false;
+
+            // Unity skips OnDestroy on objects that never woke, so a service registered ahead of its Awake
+            // can be destroyed without unregistering.
+            if (service is UnityEngine.Object unityObject && unityObject == null)
+            {
+                services.Remove(type);
+                service = null;
+                return false;
+            }
+
+            return true;
+        }
 
         /// <summary>
         /// Resolves a service, throwing if it is not registered. This is the manual escape hatch for
@@ -81,7 +96,7 @@ namespace uDI
         /// </summary>
         public static T Get<T>() where T : class
         {
-            if (services.TryGetValue(typeof(T), out var service))
+            if (TryGet(typeof(T), out var service))
                 return (T)service;
 
             throw new InvalidOperationException(
@@ -89,11 +104,11 @@ namespace uDI
         }
 
         /// <summary>True if a service is registered under <paramref name="type"/>. Used by the editor inspector.</summary>
-        public static bool IsRegistered(Type type) => services.ContainsKey(type);
+        public static bool IsRegistered(Type type) => TryGet(type, out _);
 
         static void AddKey(Type key, object service)
         {
-            if (services.TryGetValue(key, out var existing))
+            if (TryGet(key, out var existing))
             {
                 if (!ReferenceEquals(existing, service))
                 {

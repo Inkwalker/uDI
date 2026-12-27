@@ -83,7 +83,9 @@ An inactive service is not registered until its GameObject is activated. For pre
 
 ## Known limitations
 
-- A scene service can only inject another scene service that woke before it. Global services can inject each other freely.
+- Services in the same scene can inject each other freely, and so can global services. A service in a scene that loads later is not available.
+- An injected service may not have run its own `OnInjected()` yet. Call into other services from `Start`, not from `OnInjected()`.
+- The first service to wake in a loading scene searches that scene for active services, so the cost grows with the number of GameObjects. Services created or activated later only search their own root hierarchy.
 - Only one instance of each service type can exist. A duplicate destroys its GameObject, but code after `base.Awake()` in that duplicate still runs.
 
 ## More information
